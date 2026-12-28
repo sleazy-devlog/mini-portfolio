@@ -1,0 +1,523 @@
+:root {
+  --bg: #fdf7fa;
+  --surface: #ffffff;
+  --text: #2b2430;
+  --muted: #8a7f8d;
+  --border: #f3e3ec;
+  --accent: #ec4899;
+  --accent-soft: #fdf2f8;
+  --plus: #059669;
+  --minus: #dc2626;
+  --shadow: 0 2px 10px rgba(236, 72, 153, 0.07), 0 1px 3px rgba(43, 36, 48, 0.05);
+  --shadow-hover: 0 8px 24px rgba(236, 72, 153, 0.14),
+    0 2px 6px rgba(43, 36, 48, 0.06);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(600px 300px at 15% -50px, #fce7f3 0%, transparent 60%),
+    radial-gradient(500px 260px at 90% -30px, #e0e7ff 0%, transparent 60%),
+    var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans",
+    "Noto Sans JP", sans-serif;
+  line-height: 1.6;
+  min-height: 100vh;
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 24px;
+  background: rgba(255, 255, 255, 0.75);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.app-logo {
+  font-size: 26px;
+}
+
+.app-title {
+  font-weight: 800;
+  font-size: 20px;
+  letter-spacing: 0.02em;
+  background: linear-gradient(90deg, #ec4899, #8b5cf6);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.app-subtitle {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.app-main {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 28px 20px 64px;
+}
+
+/* ---- サマリー ---- */
+.hero {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(135deg, #ffffff 0%, var(--accent-soft) 100%);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  padding: 24px 28px;
+  margin-bottom: 24px;
+  box-shadow: var(--shadow);
+}
+
+.hero-label {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: 0.08em;
+}
+
+.hero-value {
+  margin: 0;
+  font-size: 36px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.hero-profit {
+  margin: 6px 0 0;
+  font-weight: 700;
+}
+
+.hero-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.stat-chip {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 10px 16px;
+  box-shadow: var(--shadow);
+}
+
+.stat-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.stat-value {
+  font-weight: 700;
+}
+
+.profit-plus {
+  color: var(--plus);
+}
+
+.profit-minus {
+  color: var(--minus);
+}
+
+/* ---- カード ---- */
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin-bottom: 24px;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  padding: 22px 24px;
+  margin-bottom: 24px;
+  box-shadow: var(--shadow);
+}
+
+.grid-2 .card {
+  margin-bottom: 0;
+}
+
+.card-title {
+  margin: 0 0 16px;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.empty-note {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 16px 0 0;
+}
+
+/* ---- ドーナツグラフ ---- */
+.donut-wrap {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.donut {
+  width: 180px;
+  height: 180px;
+  flex: none;
+}
+
+.donut-center-label {
+  font-size: 12px;
+  fill: var(--muted);
+}
+
+.donut-center-value {
+  font-size: 17px;
+  font-weight: 800;
+  fill: var(--text);
+}
+
+.donut-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1;
+  min-width: 140px;
+}
+
+.donut-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+}
+
+.legend-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  display: inline-block;
+  flex: none;
+}
+
+.legend-label {
+  flex: 1;
+}
+
+.legend-weight {
+  font-weight: 700;
+}
+
+/* ---- 推移グラフ ---- */
+.trend {
+  width: 100%;
+  height: auto;
+}
+
+.trend-date {
+  font-size: 11px;
+  fill: var(--muted);
+}
+
+.trend-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.trend-legend-gap {
+  margin-left: 14px;
+}
+
+/* ---- 銘柄追加フォーム（保有銘柄一覧の直上に常設） ---- */
+.holding-form {
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: linear-gradient(135deg, #ffffff 0%, var(--accent-soft) 100%);
+  padding: 16px 18px;
+  margin-bottom: 18px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.form-field-wide {
+  grid-column: span 2;
+}
+
+.form-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.form-field input {
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 9px 12px;
+  width: 100%;
+}
+
+.form-field input:focus {
+  outline: 2px solid rgba(236, 72, 153, 0.45);
+  outline-offset: 1px;
+  border-color: var(--accent);
+}
+
+.form-error {
+  margin: 12px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--minus);
+}
+
+.add-button {
+  font: inherit;
+  font-weight: 800;
+  color: #fff;
+  background: linear-gradient(90deg, #ec4899, #8b5cf6);
+  border: none;
+  border-radius: 999px;
+  padding: 10px 22px;
+  margin-top: 14px;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.add-button:hover {
+  box-shadow: var(--shadow-hover);
+  transform: translateY(-1px);
+}
+
+.holding-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.delete-button {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.delete-button:hover {
+  color: var(--minus);
+  border-color: var(--minus);
+}
+
+/* ---- 保有銘柄 ---- */
+.holding-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.holding-row {
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 16px 18px;
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.holding-row:hover {
+  box-shadow: var(--shadow-hover);
+  transform: translateY(-2px);
+}
+
+.holding-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.holding-name {
+  font-weight: 800;
+  font-size: 16px;
+}
+
+.holding-code {
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.industry-pill {
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 3px 12px;
+  white-space: nowrap;
+}
+
+.weight-row {
+  margin-top: 12px;
+}
+
+.weight-label {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.weight-label-sub {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.weight-bar {
+  height: 8px;
+  background: var(--accent-soft);
+  border-radius: 999px;
+  margin: 6px 0 12px;
+  overflow: hidden;
+}
+
+.weight-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.holding-meta {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+  margin: 0;
+}
+
+.holding-meta dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.holding-meta dd {
+  margin: 0;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.holding-memo {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* ---- 売買メモ ---- */
+.trade-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.trade-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.side-pill {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 800;
+  color: #fff;
+}
+
+.side-buy {
+  background: #ec4899;
+}
+
+.side-sell {
+  background: #38bdf8;
+}
+
+.trade-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.trade-name {
+  font-weight: 700;
+}
+
+.trade-reason {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.trade-date {
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* ---- レスポンシブ ---- */
+@media (max-width: 760px) {
+  .grid-2 {
+    grid-template-columns: 1fr;
+  }
+
+  .holding-meta {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .form-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .hero-value {
+    font-size: 30px;
+  }
+}

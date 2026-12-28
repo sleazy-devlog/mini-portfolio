@@ -1,0 +1,122 @@
+# mini-portfolio 設計メモ
+
+作成日: 2026-12-28
+要件定義: docs/REQUIREMENTS.md
+
+## 1. アプリ名
+
+**mini-portfolio**（2026-12-28 本人決定）
+かぶミニで少額から積み立てるポートフォリオ、という意味合い。
+
+## 2. 画面構成
+
+### ダッシュボード（/）※今回実装
+- サマリーカード: 評価額合計、含み損益（金額・率）、取得金額、保有銘柄数
+- 業界別配分: ドーナツグラフ（業界ごとに色を割り当て、評価額の大きい順）。国内株限定（2026-12-28 本人決定）。安定枠/成長枠/強気枠の分類は基準が分かりづらいため廃止
+- 資産の推移: スナップショットの折れ線（評価額=実線 / 取得金額=破線）
+- 保有銘柄: 業界別グラフと資産推移グラフの直下に置き、一覧の直上に銘柄追加フォームを常設する（2026-12-28 本人要望）。入力項目は銘柄名・銘柄コード・業界（既存業界の入力補完付き）・保有株数・平均取得単価・現在株価・メモ。追加ボタンで一覧・グラフ・合計に即時反映（現段階はローカル状態のみで保存なし）。基本すべて手入力のため「手入力」表示は置かない
+- 保有銘柄一覧: 銘柄名・コード・業界タグ、削除ボタン、「配分 ○%（全体に占める割合）」ラベル付き配分バー、株数・取得単価・現在株価・評価額・含み損益、メモ
+- 最近の売買メモ: 買/売ピル、銘柄・株数・価格、理由、日付
+
+### 次フェーズで追加する画面
+- 銘柄の編集フォーム（現在株価の手入力更新を含む）
+- スナップショット記録ボタン
+- 売買メモの追加フォーム
+- ログイン画面（Firebase Googleログイン、許可メール制）
+
+### デザイン方針
+- note-x-manager の傾向を継承: ピンク〜紫グラデーション、丸みのあるカード（角丸24px）、柔らかい影、ホバーで浮く
+- グラフは依存ライブラリなしの SVG 手描き（仕組みを理解しながら作る学習方針）
+- レスポンシブ: 760px 以下で1カラム、銘柄メタは5列→3列
+
+## 3. データモデル（TypeScript 型）
+
+lib/types.ts に定義。画面はこの型だけを見る。
+
+- `Holding`: id, code, name, industry（業界名の自由文字列。例: "建設・住宅"）, shares, averageCost, currentPrice, priceUpdatedAt, memo?
+- `Snapshot`: id, date, totalValue, totalCost
+- `TradeMemo`: id, date, code, name, side（buy/sell）, shares, price, reason?
+- `HoldingView`: Holding + value / cost / profit / profitRate / weight / industryColor（計算済み、保存しない）
+- `PortfolioSummary`: 合計・業界別集計（byIndustry、評価額の大きい順に色割り当て）・一覧をまとめた画面用オブジェクト
+
+計算は lib/summarize.ts の `summarize()`（純粋関数）に集約。
+評価額 = 現在株価 × 株数、含み損益 = 評価額 − 取得金額。
+
+## 4. データ層の分離
+
+```
+app/page.tsx（サーバー: 初期データ取得）
+  └─ lib/portfolio.ts（getHoldings / getSnapshots / getTrades）
+       └─ lib/dummy-data.ts（今回）→ Firestore 実装（次フェーズ）
+  └─ components/PortfolioDashboard.tsx（クライアント: 表示と追加・削除の状態管理）
+       ├─ components/HoldingForm.tsx（銘柄追加フォーム）
+       └─ lib/summarize.ts（評価額・配分の計算。サーバー/クライアント共用）
+```
+
+- 初期データはサーバー側で `lib/portfolio.ts` から取得してクライアントへ渡す
+- 銘柄の追加・削除は現段階ではクライアントのローカル状態だけで保持し、`summarize()` で再計算して即時反映する（保存はされない）
+- 次フェーズでは `getHoldings()` 等の中身を Firestore 読み取りに、追加・削除を Firestore 書き込み（Server Actions + 認証チェック、note-x-manager の方式を流用）に差し替える。画面の構造・計算ロジックは変更不要
+
+## 5. Firestore コレクション設計（案）
+
+```
+users/{uid}                     … ユーザー（許可メール制。当面1人）
+  ├─ holdings/{holdingId}       … 保有銘柄
+  │    code: string             "1928"
+  │    name: string             "積水ハウス"
+  │    industry: string         "建設・住宅"（業界名）
+  │    shares: number           30
+  │    averageCost: number      3150
+  │    currentPrice: number     3268
+  │    priceUpdatedAt: string   "2026-12-25"
+  │    memo: string             "配当利回り約4.4%"
+  │    createdAt / updatedAt: timestamp
+  ├─ snapshots/{snapshotId}     … 日付付き資産記録
+  │    date: string             "2026-12-25"
+  │    totalValue: number
+  │    totalCost: number
+  │    holdings: map（任意）     その時点の銘柄別内訳を残す場合
+  └─ trades/{tradeId}           … 売買メモ
+       date / code / name / side / shares / price / reason
+```
+
+### 設計判断
+- ユーザー配下のサブコレクションにすることで、将来の複数ユーザー対応とセキュリティルール（自分のデータだけ読める）が自然に書ける
+- 集計値（評価額・配分・含み損益）は保存せず、読み取り時に計算する。株価を更新したら自動で反映される
+- スナップショットだけは「その時点の値」を保存する（後から再計算できないため）
+- Firestore は NoSQL なので JOIN はない。銘柄名は holdings と trades の両方に持たせる（非正規化）のが普通のやり方
+
+### セキュリティルール（案）
+```
+match /users/{uid}/{document=**} {
+  allow read, write: if request.auth != null
+                     && request.auth.uid == uid
+                     && request.auth.token.email in ["許可メール"];
+}
+```
+※ サーバー側（Cloud Run）から Admin SDK で読む場合はルールを迂回するため、Server Actions 側でも uid・許可メールを必ず検証する。
+
+## 6. 認証（次フェーズ）
+
+- Firebase Authentication の Google ログイン、許可メール制
+- note-x-manager の実装を流用: ブラウザで Google ログイン → IDトークンをサーバーへ → jose + Google 公開鍵（JWKS）で検証 → 署名付きセッション Cookie 発行
+- 秘密鍵は不要な方式（note-x-manager で実証済み）
+
+## 7. デプロイ構成（次フェーズ）
+
+- Next.js を Docker コンテナ化して **Cloud Run** へ（next.config.ts に `output: "standalone"` 設定済み）
+- GitHub push → Cloud Build で自動デプロイ
+- 環境変数（Firebase 公開設定、ALLOWED_EMAILS、AUTH_SECRET）は Cloud Run 側に登録
+- Firestore は Firebase プロジェクト側で有効化（既存の note-x-manager プロジェクトを使うか、新規プロジェクトにするかは次フェーズで決める）
+
+## 8. 今回の範囲と未実装
+
+実装済み:
+- Next.js 初期構成、ダッシュボード画面（ダミーデータ）、ドーナツ/折れ線グラフ、データ層の分離
+- 保有銘柄一覧の直上に常設した銘柄追加フォームと削除ボタン（ローカル状態のみ、保存なし）
+
+未実装（次フェーズ）:
+- Firestore 接続（追加・削除の保存）、Firebase 認証
+- 銘柄の編集フォーム、現在株価の更新
+- スナップショット記録、売買メモ追加
+- Cloud Run デプロイ、GitHub リポジトリ作成

@@ -1,0 +1,166 @@
+"use client";
+
+import { useState } from "react";
+import type { Holding } from "@/lib/types";
+
+/**
+ * 銘柄追加フォーム
+ *
+ * 保有銘柄一覧の直上に常設する（2026-12-28 本人要望）。
+ * 追加された銘柄は親（PortfolioDashboard）のローカル状態に入り、
+ * Firestore 接続は次フェーズ。保存先が変わっても、このフォームは
+ * onAdd に Holding を渡すだけなので変更不要。
+ */
+export default function HoldingForm({
+  industries,
+  onAdd,
+}: {
+  /** 既存銘柄の業界一覧（入力補完用） */
+  industries: string[];
+  onAdd: (holding: Holding) => void;
+}) {
+  const [name, setName] = useState("");
+  const [code, setCode] = useState("");
+  const [industry, setIndustry] = useState("");
+  const [shares, setShares] = useState("");
+  const [averageCost, setAverageCost] = useState("");
+  const [currentPrice, setCurrentPrice] = useState("");
+  const [memo, setMemo] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const sharesNum = Number(shares);
+    const averageCostNum = Number(averageCost);
+    const currentPriceNum = Number(currentPrice);
+
+    if (!name.trim() || !code.trim() || !industry.trim()) {
+      setError("銘柄名・銘柄コード・業界を入力してください。");
+      return;
+    }
+    if (!Number.isInteger(sharesNum) || sharesNum <= 0) {
+      setError("保有株数は1株以上の整数で入力してください。");
+      return;
+    }
+    if (!(averageCostNum > 0) || !(currentPriceNum > 0)) {
+      setError("平均取得単価と現在株価は0より大きい金額で入力してください。");
+      return;
+    }
+
+    onAdd({
+      id:
+        typeof crypto !== "undefined" && "randomUUID" in crypto
+          ? crypto.randomUUID()
+          : `h-${Date.now()}`,
+      name: name.trim(),
+      code: code.trim(),
+      industry: industry.trim(),
+      shares: sharesNum,
+      averageCost: averageCostNum,
+      currentPrice: currentPriceNum,
+      priceUpdatedAt: new Date().toISOString().slice(0, 10),
+      memo: memo.trim() || undefined,
+    });
+
+    setName("");
+    setCode("");
+    setIndustry("");
+    setShares("");
+    setAverageCost("");
+    setCurrentPrice("");
+    setMemo("");
+    setError(null);
+  }
+
+  return (
+    <form className="holding-form" onSubmit={handleSubmit}>
+      <div className="form-grid">
+        <label className="form-field form-field-wide">
+          <span className="form-label">銘柄名</span>
+          <input
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="例: 積水ハウス"
+          />
+        </label>
+        <label className="form-field">
+          <span className="form-label">銘柄コード</span>
+          <input
+            type="text"
+            inputMode="numeric"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            placeholder="例: 1928"
+          />
+        </label>
+        <label className="form-field">
+          <span className="form-label">業界</span>
+          <input
+            type="text"
+            value={industry}
+            onChange={(e) => setIndustry(e.target.value)}
+            placeholder="例: 建設・住宅"
+            list="industry-options"
+          />
+          <datalist id="industry-options">
+            {industries.map((i) => (
+              <option key={i} value={i} />
+            ))}
+          </datalist>
+        </label>
+        <label className="form-field">
+          <span className="form-label">保有株数</span>
+          <input
+            type="number"
+            min="1"
+            step="1"
+            value={shares}
+            onChange={(e) => setShares(e.target.value)}
+            placeholder="例: 10"
+          />
+        </label>
+        <label className="form-field">
+          <span className="form-label">平均取得単価（円）</span>
+          <input
+            type="number"
+            min="0"
+            step="any"
+            value={averageCost}
+            onChange={(e) => setAverageCost(e.target.value)}
+            placeholder="例: 3150"
+          />
+        </label>
+        <label className="form-field">
+          <span className="form-label">現在株価（円）</span>
+          <input
+            type="number"
+            min="0"
+            step="any"
+            value={currentPrice}
+            onChange={(e) => setCurrentPrice(e.target.value)}
+            placeholder="例: 3268"
+          />
+        </label>
+        <label className="form-field form-field-wide">
+          <span className="form-label">メモ（任意）</span>
+          <input
+            type="text"
+            value={memo}
+            onChange={(e) => setMemo(e.target.value)}
+            placeholder="例: 配当利回り約4.4%"
+          />
+        </label>
+      </div>
+      {error ? (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <button type="submit" className="add-button">
+        ＋ 銘柄を追加
+      </button>
+    </form>
+  );
+}
