@@ -521,3 +521,100 @@ body {
     font-size: 30px;
   }
 }
+
+/* ---- ログイン ---- */
+.login-wrap {
+  display: grid;
+  place-items: center;
+  padding: 48px 16px;
+}
+
+.login-card {
+  width: min(420px, 100%);
+  background: var(--card, #fff);
+  border-radius: 24px;
+  padding: 32px 28px;
+  box-shadow: 0 12px 32px rgba(236, 72, 153, 0.14);
+  text-align: center;
+}
+
+.login-title {
+  margin: 4px 0 8px;
+  font-size: 28px;
+}
+
+.login-hint {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.btn-google {
+  width: 100%;
+  margin-top: 16px;
+  padding: 12px 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-google:hover:not(:disabled) {
+  border-color: #ec4899;
+  color: #ec4899;
+}
+
+.btn-google:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.login-error {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #fff1f2;
+  color: #be123c;
+  font-size: 13px;
+  line-height: 1.7;
+  text-align: left;
+}
+
+/* ---- ヘッダーのログアウト ---- */
+.app-header-text {
+  flex: 1;
+}
+
+.logout-form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.logout-email {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.logout-button {
+  padding: 7px 14px;
+  border: 1px solid #e5e7eb;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.logout-button:hover {
+  border-color: #ec4899;
+  color: #ec4899;
+}
+
+@media (max-width: 760px) {
+  .logout-email {
+    display: none;
+  }
+}

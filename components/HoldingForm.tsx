@@ -7,9 +7,9 @@ import type { Holding } from "@/lib/types";
  * 銘柄追加フォーム
  *
  * 保有銘柄一覧の直上に常設する（2026-12-28 本人要望）。
- * 追加された銘柄は親（PortfolioDashboard）のローカル状態に入り、
- * Firestore 接続は次フェーズ。保存先が変わっても、このフォームは
- * onAdd に Holding を渡すだけなので変更不要。
+ * onAdd が true を返したら（保存成功）入力欄を空にする。
+ * 保存先（Firestore／ローカル状態）は親が決めるので、
+ * このフォームは Holding を渡すだけ。
  */
 export default function HoldingForm({
   industries,
@@ -17,7 +17,7 @@ export default function HoldingForm({
 }: {
   /** 既存銘柄の業界一覧（入力補完用） */
   industries: string[];
-  onAdd: (holding: Holding) => void;
+  onAdd: (holding: Holding) => Promise<boolean>;
 }) {
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
@@ -27,8 +27,9 @@ export default function HoldingForm({
   const [currentPrice, setCurrentPrice] = useState("");
   const [memo, setMemo] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     const sharesNum = Number(shares);
@@ -48,7 +49,8 @@ export default function HoldingForm({
       return;
     }
 
-    onAdd({
+    setBusy(true);
+    const saved = await onAdd({
       id:
         typeof crypto !== "undefined" && "randomUUID" in crypto
           ? crypto.randomUUID()
@@ -62,6 +64,8 @@ export default function HoldingForm({
       priceUpdatedAt: new Date().toISOString().slice(0, 10),
       memo: memo.trim() || undefined,
     });
+    setBusy(false);
+    if (!saved) return;
 
     setName("");
     setCode("");
@@ -158,8 +162,8 @@ export default function HoldingForm({
           {error}
         </p>
       ) : null}
-      <button type="submit" className="add-button">
-        ＋ 銘柄を追加
+      <button type="submit" className="add-button" disabled={busy}>
+        {busy ? "保存中…" : "＋ 銘柄を追加"}
       </button>
     </form>
   );

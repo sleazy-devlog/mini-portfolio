@@ -1,0 +1,32 @@
+rules_version = '2';
+
+// mini-portfolio の Firestore セキュリティルール
+//
+// 前提: アプリはサーバー側（@google-cloud/firestore、Cloud Runの
+// サービスアカウント権限）から読み書きするため、このルールは迂回される。
+// 本当の防御線はサーバー側のセッション検証＋許可メール制（lib/auth-server.ts）。
+//
+// このルールは「もし将来クライアントSDKから直接読むようになっても、
+// 本人のデータしか触れない」ための二重の防御として置く。
+// デプロイは未実施。反映する場合は Firebase コンソールの
+// Firestore Database → ルール に貼るか、firebase deploy --only firestore:rules。
+//
+// 注意: 許可メールをここにも書く場合は、実際のメールアドレスに置き換えること。
+// サーバー側の ALLOWED_EMAILS と二重管理になる点に注意。
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 自分の配下（users/{uid}/...）だけ読み書きできる
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null
+                         && request.auth.uid == uid;
+      // 許可メールまで絞る場合は上の条件に次を追加する:
+      //   && request.auth.token.email in ["your-email@example.com"]
+    }
+
+    // それ以外はすべて拒否（デフォルト拒否の明示）
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

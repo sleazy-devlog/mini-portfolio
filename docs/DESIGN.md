@@ -120,3 +120,93 @@ match /users/{uid}/{document=**} {
 - 銘柄の編集フォーム、現在株価の更新
 - スナップショット記録、売買メモ追加
 - Cloud Run デプロイ、GitHub リポジトリ作成
+
+## 9. 認証・Firestore永続化の実装（2026-12-28）
+
+GCPプロジェクト `mini-portfolio-2026`（無料トライアル、予算アラート月1,000円）と
+Firestore（スタンダード、制限的ルール、asia-northeast1）が用意できたので、
+Firebase認証とFirestore永続化を実装した。Cloud Runデプロイは次フェーズ。
+
+### 9.1 認証の仕組み（学習メモ）
+
+流れは「Googleに身元確認を任せ、自分のアプリ用の通行証を発行する」形。
+
+```
+ブラウザ                    サーバー（Next.js）              Google
+  │  Googleでログイン          │                              │
+  │ ──────────────────────────────────────────────────────▶ │
+  │  IDトークン（JWT）          │                              │
+  │ ◀────────────────────────────────────────────────────── │
+  │  POST /api/auth/firebase   │                              │
+  │ ─────────────────────────▶ │  公開鍵（JWKS）で署名検証      │
+  │                            │  iss/audが自プロジェクトか確認  │
+  │                            │  メールが許可リストにあるか確認  │
+  │  署名付きセッションCookie    │                              │
+  │ ◀───────────────────────── │                              │
+  │  以後はCookieを提示するだけ  │  署名と期限、許可メールを検証   │
+```
+
+- **IDトークン**は「Googleが署名した証明書」。中身（メールやuid）を
+  ブラウザが書き換えても、署名が合わなくなるのでサーバーで弾ける。
+  ブラウザが送ってきたメールアドレスをそのまま信用しないのが核心
+- 検証には firebase-admin SDK を使わず、jose ライブラリで
+  Googleの公開鍵（JWKS）を直接使う。note-x-managerで
+  firebase-admin の依存チェーン（jwks-rsa → jose）のESM/CJS競合により
+  関数が起動しない問題を踏んだため。秘密鍵が不要になる副次効果もある
+- セッションCookieは httpOnly（JavaScriptから読めない）+ SameSite=Lax +
+  本番HTTPSのみ。AUTH_SECRET でHMAC署名するので偽造できない。
+  有効期限30日。許可メールは毎回確認するので、ALLOWED_EMAILSから
+  外せば既存セッションも即座に無効になる
+- **middleware** が全ページの門番。ただし認証API（/api/auth/firebase）だけは
+  除外する。未ログインの人がログインするために叩くAPIを門番が弾くと、
+  永遠にログインできない（note-x-managerで実際にハマった教訓）
+- Server Actions の冒頭でも requireUser() を呼ぶ多層防御。
+  middlewareの設定ミスがあってもデータ操作は守られる
+- 環境変数が一切ない間はログインなしのダミー表示（ローカル確認用）。
+  どれか1つでも設定されるとログイン必須になる。本番で設定漏れがあっても
+  「誰でも見える」状態にはならず、「ログインできない」側に倒れる（安全側）
+
+### 9.2 Firestoreの読み書き方式の判断
+
+**判断: サーバー側（@google-cloud/firestore + Server Actions）で読み書きする。**
+クライアントSDK＋セキュリティルール方式は採用しなかった。
+
+理由:
+- Cloud Run上ではサービスアカウントの権限（ADC: Application Default
+  Credentials）で自動接続でき、秘密鍵ファイルを置かなくてよい。
+  鍵ファイルは漏れたら終わりなので、持たないのが一番安全
+- uidはセッションから取り、許可メールもサーバーで検証できる。
+  クライアントから「私はuid=xxxです」と言われても信用しない
+- ブラウザにFirestoreへの直接アクセス経路を作らないので、
+  ルール設定ミスで全データ公開、という事故の入口が減る
+- 入力値の検証（株数は正の整数、など）もサーバーで一元化できる
+
+代償・注意:
+- サーバーSDKはセキュリティルールを**迂回**する。つまり防御線は
+  アプリ側の認証チェックだけになる。だから requireUser() の徹底が必須
+- `firestore.rules` は二重防御として用意（users/{uid} 配下は本人のみ）。
+  将来クライアントSDKで読む場合の保険。デプロイは未実施
+- ローカル開発で実データにつなぐには `gcloud auth application-default login`
+  かサービスアカウント鍵が要る（README参照）
+
+### 9.3 実装した範囲
+
+- Firebaseクライアント初期化（`lib/firebase-client.ts`）。
+  未設定時はGoogleログインボタンを隠す
+- ログイン画面（`app/login/`）、認証API（`app/api/auth/firebase/route.ts`）、
+  ログアウト（ヘッダー）、middleware
+- holdings の追加・削除をFirestoreに保存（`app/actions.ts` → `lib/portfolio.ts`）。
+  保存成功後に画面へ反映し、失敗時はエラーを表示して入力を残す
+- snapshots / trades はFirestoreから読み取り表示する（追加UIは未実装。
+  スナップショット記録ボタンと売買メモ追加フォームは次フェーズ）
+- データベースIDは環境変数 `FIRESTORE_DATABASE_ID` で切替可能（既定 `(default)`）
+- `.env.example`、READMEにFirebaseコンソールのセットアップ手順を追記
+
+### 9.4 残り（次フェーズ）
+
+- Firebaseコンソールでプロジェクト追加・Webアプリ登録・Google有効化
+  （本人の操作。手順はREADME）
+- 環境変数を入れて実ログイン・実保存の確認
+- 銘柄の編集（現在株価の更新）、スナップショット記録、売買メモ追加
+- Cloud Runデプロイ（Docker化、最大インスタンス数の上限設定、
+  承認済みドメインへのCloud Runドメイン追加）、Cloud Build連携

@@ -5,6 +5,7 @@ import DonutChart from "@/components/DonutChart";
 import HoldingForm from "@/components/HoldingForm";
 import TrendChart from "@/components/TrendChart";
 import { signedPercent, signedYen, yen } from "@/lib/format";
+import { addHoldingAction, deleteHoldingAction } from "@/app/actions";
 import { summarize } from "@/lib/summarize";
 import type { Holding, Snapshot, TradeMemo } from "@/lib/types";
 
@@ -12,19 +13,22 @@ import type { Holding, Snapshot, TradeMemo } from "@/lib/types";
  * ダッシュボード本体（クライアントコンポーネント）
  *
  * 初期データはサーバー側（app/page.tsx）が lib/portfolio.ts から取得して渡す。
- * 銘柄の追加・削除は現段階ではこのローカル状態だけで保持し、
- * summarize() で再計算してグラフ・合計・一覧に即時反映する。
- * Firestore 接続（次フェーズ）では、追加・削除を lib/portfolio.ts の
- * 書き込み関数に置き換える想定で、画面の構造は変えない。
+ * ログイン中（persistent=true）は追加・削除をServer Actions経由で
+ * Firestoreに保存し、成功したらローカル状態にも反映する。
+ * 未設定時のダミー表示ではローカル状態だけで保持し、保存はされない。
+ * どちらも summarize() で再計算してグラフ・合計・一覧に即時反映する。
  */
 export default function PortfolioDashboard({
   initialHoldings,
   snapshots,
   trades,
+  persistent,
 }: {
   initialHoldings: Holding[];
   snapshots: Snapshot[];
   trades: TradeMemo[];
+  /** ログイン中でFirestoreに保存される状態か */
+  persistent: boolean;
 }) {
   const [holdings, setHoldings] = useState<Holding[]>(initialHoldings);
   const summary = useMemo(
@@ -37,13 +41,42 @@ export default function PortfolioDashboard({
     [holdings],
   );
 
-  function handleAdd(holding: Holding) {
-    setHoldings((prev) => [...prev, holding]);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  async function handleAdd(holding: Holding): Promise<boolean> {
+    setActionError(null);
+    if (!persistent) {
+      setHoldings((prev) => [...prev, holding]);
+      return true;
+    }
+    const result = await addHoldingAction({
+      code: holding.code,
+      name: holding.name,
+      industry: holding.industry,
+      shares: holding.shares,
+      averageCost: holding.averageCost,
+      currentPrice: holding.currentPrice,
+      memo: holding.memo,
+    });
+    if (!result.ok) {
+      setActionError(result.error);
+      return false;
+    }
+    setHoldings((prev) => [...prev, result.data]);
+    return true;
   }
 
-  function handleDelete(holding: Holding) {
+  async function handleDelete(holding: Holding) {
     if (!window.confirm(`${holding.name}（${holding.code}）を削除しますか？`)) {
       return;
+    }
+    setActionError(null);
+    if (persistent) {
+      const result = await deleteHoldingAction(holding.id);
+      if (!result.ok) {
+        setActionError(result.error);
+        return;
+      }
     }
     setHoldings((prev) => prev.filter((h) => h.id !== holding.id));
   }
@@ -98,6 +131,11 @@ export default function PortfolioDashboard({
       <section className="card">
         <h2 className="card-title">保有銘柄</h2>
         <HoldingForm industries={industries} onAdd={handleAdd} />
+        {actionError ? (
+          <p className="form-error" role="alert">
+            {actionError}
+          </p>
+        ) : null}
         <div className="holding-list">
           {summary.holdings.map((h) => (
             <article key={h.id} className="holding-row">
@@ -180,10 +218,11 @@ export default function PortfolioDashboard({
             </p>
           ) : null}
         </div>
-        <p className="empty-note">
-          ※ 現在はダミーデータ表示。追加・削除はこの画面の中だけで反映され、保存はされません（Firestore
-          接続は次フェーズ）。
-        </p>
+        {!persistent && (
+          <p className="empty-note">
+            ※ 現在はダミーデータ表示。追加・削除はこの画面の中だけで反映され、保存はされません（Firebase設定後にログインするとFirestoreに保存されます）。
+          </p>
+        )}
       </section>
 
       {/* 売買メモ */}
