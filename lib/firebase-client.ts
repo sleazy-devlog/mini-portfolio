@@ -10,11 +10,20 @@
 import { getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
 import { getAuth, type Auth } from "firebase/auth";
 
+// Cloud Runの自動生成ビルドではbuild-argが渡らないため、公開識別子は
+// コードにも既定値として持つ（環境変数があればそちらを優先）。
 const config = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+  apiKey:
+    process.env.NEXT_PUBLIC_FIREBASE_API_KEY ||
+    "AIzaSyB89QQWy1FKklsGFgqC761ACTKGPlM9wAM",
+  authDomain:
+    process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN ||
+    "mini-portfolio-2026.firebaseapp.com",
+  projectId:
+    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "mini-portfolio-2026",
+  appId:
+    process.env.NEXT_PUBLIC_FIREBASE_APP_ID ||
+    "1:605527937670:web:1bd08eb14b06df3f5fb707",
 };
 
 /** FirebaseのWeb設定が入っているか（未設定ならGoogleログインは出さない） */
