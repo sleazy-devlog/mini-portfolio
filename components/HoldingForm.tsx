@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { TSE_INDUSTRIES } from "@/lib/industries";
 import type { Holding } from "@/lib/types";
 
 /**
@@ -109,9 +110,12 @@ export default function HoldingForm({
             list="industry-options"
           />
           <datalist id="industry-options">
-            {industries.map((i) => (
-              <option key={i} value={i} />
-            ))}
+            {/* 東証33業種をあらかじめ保持し、既存銘柄の業界も候補に足す */}
+            {[...TSE_INDUSTRIES, ...industries]
+              .filter((v, idx, arr) => arr.indexOf(v) === idx)
+              .map((i) => (
+                <option key={i} value={i} />
+              ))}
           </datalist>
         </label>
         <label className="form-field">

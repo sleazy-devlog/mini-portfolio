@@ -32,7 +32,9 @@ export function firestoreProjectId(): string | null {
 }
 
 export function firestoreDatabaseId(): string {
-  return process.env.FIRESTORE_DATABASE_ID || "(default)";
+  // 実際に作成したデータベースIDは mini-portfolio-db（2026-12-31確認）。
+  // 環境変数があればそちらを優先する。
+  return process.env.FIRESTORE_DATABASE_ID || "mini-portfolio-db";
 }
 
 let client: Firestore | null = null;
