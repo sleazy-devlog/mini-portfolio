@@ -36,13 +36,17 @@ export function firebaseProjectId(): string | null {
 }
 
 /** 許可メールリストに含まれるか（当面は自分だけ） */
+/** 許可メールリスト。引用符付きで登録されていても読めるようにする */
+export function allowedEmails(): string[] {
+  return (process.env.ALLOWED_EMAILS ?? "")
+    .split(/[,;\s]+/)
+    .map((s) => s.trim().replace(/^["']|["']$/g, "").toLowerCase())
+    .filter(Boolean);
+}
+
 export function isAllowedEmail(email: string | undefined): boolean {
   if (!email) return false;
-  const list = (process.env.ALLOWED_EMAILS ?? "")
-    .split(",")
-    .map((s) => s.trim().toLowerCase())
-    .filter(Boolean);
-  return list.includes(email.toLowerCase());
+  return allowedEmails().includes(email.toLowerCase());
 }
 
 export type VerifiedUser = { uid: string; email: string };
@@ -51,13 +55,17 @@ export type VerifiedUser = { uid: string; email: string };
  * IDトークンを検証し、許可メールならユーザー情報を返す。
  * 検証失敗・許可外・未設定はすべて null（安全側）。
  */
+export type VerifyResult =
+  | { ok: true; user: VerifiedUser }
+  | { ok: false; reason: string };
+
 export async function verifyFirebaseIdToken(
   idToken: string,
-): Promise<VerifiedUser | null> {
+): Promise<VerifyResult> {
   const pid = firebaseProjectId();
   if (!pid || !idToken) {
     console.warn("[auth] firebase login rejected: missing project id or token");
-    return null;
+    return { ok: false, reason: "トークンが届いていません" };
   }
   try {
     const { payload } = await jwtVerify(idToken, JWKS, {
@@ -68,20 +76,23 @@ export async function verifyFirebaseIdToken(
     const uid = typeof payload.sub === "string" ? payload.sub : undefined;
     if (!uid || !email) {
       console.warn("[auth] firebase login rejected: token missing uid/email");
-      return null;
+      return { ok: false, reason: "トークンにメールアドレスがありません" };
     }
     if (!isAllowedEmail(email)) {
       // メールアドレス自体はログに残さず、許可リストの件数だけ出す
-      const allowedCount = (process.env.ALLOWED_EMAILS ?? "")
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean).length;
+      const allowedCount = allowedEmails().length;
       console.warn(
         `[auth] firebase login rejected: email not in ALLOWED_EMAILS (allowed=${allowedCount})`,
       );
-      return null;
+      return {
+        ok: false,
+        reason:
+          allowedCount === 0
+            ? "サーバーに許可メール（ALLOWED_EMAILS）が設定されていません"
+            : `このアカウントは許可リストにありません（許可${allowedCount}件）`,
+      };
     }
-    return { uid, email };
+    return { ok: true, user: { uid, email } };
   } catch (err) {
     // トークンの中身は出さず、失敗の種類だけを残す（原因切り分け用）
     const code =
@@ -91,6 +102,6 @@ export async function verifyFirebaseIdToken(
           ? err.name
           : "unknown";
     console.warn(`[auth] firebase login rejected: jwt verify failed (${code})`);
-    return null;
+    return { ok: false, reason: `トークンの検証に失敗しました（${code}）` };
   }
 }
