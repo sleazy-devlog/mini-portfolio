@@ -38,27 +38,51 @@ function toHolding(id: string, data: DocumentData): Holding {
   };
 }
 
+/** Firestore読み取り失敗時は画面を落とさず、理由コードをログに残して空を返す */
+async function safeGet<T>(
+  label: string,
+  fallback: T,
+  run: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await run();
+  } catch (err) {
+    const code =
+      err && typeof err === "object" && "code" in err
+        ? String((err as { code?: unknown }).code)
+        : err instanceof Error
+          ? err.name
+          : "unknown";
+    console.warn(`[firestore] ${label} failed (${code})`);
+    return fallback;
+  }
+}
+
 export async function getHoldings(uid?: string): Promise<Holding[]> {
   if (!uid) return dummyHoldings;
   const col = userCollection(uid, "holdings");
   if (!col) return dummyHoldings;
-  const snap = await col.orderBy("createdAt", "asc").get();
-  return snap.docs.map((doc) => toHolding(doc.id, doc.data()));
+  return safeGet("getHoldings", [], async () => {
+    const snap = await col.orderBy("createdAt", "asc").get();
+    return snap.docs.map((doc) => toHolding(doc.id, doc.data()));
+  });
 }
 
 export async function getSnapshots(uid?: string): Promise<Snapshot[]> {
   if (!uid) return dummySnapshots;
   const col = userCollection(uid, "snapshots");
   if (!col) return dummySnapshots;
-  const snap = await col.orderBy("date", "asc").get();
-  return snap.docs.map((doc) => {
-    const data = doc.data();
-    return {
-      id: doc.id,
-      date: String(data.date ?? ""),
-      totalValue: Number(data.totalValue ?? 0),
-      totalCost: Number(data.totalCost ?? 0),
-    };
+  return safeGet("getSnapshots", [], async () => {
+    const snap = await col.orderBy("date", "asc").get();
+    return snap.docs.map((doc) => {
+      const data = doc.data();
+      return {
+        id: doc.id,
+        date: String(data.date ?? ""),
+        totalValue: Number(data.totalValue ?? 0),
+        totalCost: Number(data.totalCost ?? 0),
+      };
+    });
   });
 }
 
@@ -66,20 +90,24 @@ export async function getTrades(uid?: string): Promise<TradeMemo[]> {
   if (!uid) return dummyTrades;
   const col = userCollection(uid, "trades");
   if (!col) return dummyTrades;
-  const snap = await col.orderBy("date", "desc").limit(20).get();
-  return snap.docs.map((doc) => {
-    const data = doc.data();
-    return {
-      id: doc.id,
-      date: String(data.date ?? ""),
-      code: String(data.code ?? ""),
-      name: String(data.name ?? ""),
-      side: data.side === "sell" ? "sell" : "buy",
-      shares: Number(data.shares ?? 0),
-      price: Number(data.price ?? 0),
-      reason:
-        typeof data.reason === "string" && data.reason ? data.reason : undefined,
-    };
+  return safeGet("getTrades", [], async () => {
+    const snap = await col.orderBy("date", "desc").limit(20).get();
+    return snap.docs.map((doc) => {
+      const data = doc.data();
+      return {
+        id: doc.id,
+        date: String(data.date ?? ""),
+        code: String(data.code ?? ""),
+        name: String(data.name ?? ""),
+        side: data.side === "sell" ? "sell" : "buy",
+        shares: Number(data.shares ?? 0),
+        price: Number(data.price ?? 0),
+        reason:
+          typeof data.reason === "string" && data.reason
+            ? data.reason
+            : undefined,
+      };
+    });
   });
 }
 
