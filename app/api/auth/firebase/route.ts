@@ -20,13 +20,16 @@ export async function POST(request: Request) {
     // JSONでなければ下で拒否される
   }
 
-  const user = await verifyFirebaseIdToken(idToken);
-  if (!user) {
+  const result = await verifyFirebaseIdToken(idToken);
+  if (!result.ok) {
+    // 理由の種類だけ画面に出す（メールアドレス自体は出さない）。
+    // Cloud Runのログを見に行かなくても原因が分かるようにするため。
     return NextResponse.json(
-      { error: "ログインできませんでした。許可されたアカウントか確認してください。" },
+      { error: `ログインできませんでした：${result.reason}` },
       { status: 401 },
     );
   }
+  const user = result.user;
 
   const token = await createSessionToken(user);
   if (!token) {
