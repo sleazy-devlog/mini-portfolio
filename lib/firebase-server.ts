@@ -28,9 +28,12 @@ export function firebaseProjectId(): string | null {
   // ビルド方法によってはサーバー側で空になることがある。
   // プロジェクトIDは公開識別子なので、クライアント側（lib/firebase-client.ts）
   // と同じくコード内の既定値へフォールバックして確実に検証できるようにする。
+  // ?? は null/undefined のときだけ次へ進む。ビルド時に空文字が
+  // 埋め込まれると空文字のまま素通りしてしまうため、|| で
+  // 空文字も既定値に倒す。
   return (
-    process.env.FIREBASE_PROJECT_ID ??
-    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ??
+    process.env.FIREBASE_PROJECT_ID ||
+    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ||
     "mini-portfolio-2026"
   );
 }
