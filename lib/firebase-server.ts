@@ -24,10 +24,14 @@ const JWKS = createRemoteJWKSet(
 );
 
 export function firebaseProjectId(): string | null {
+  // 注意: NEXT_PUBLIC_* はビルド時に値が埋め込まれる仕組みのため、
+  // ビルド方法によってはサーバー側で空になることがある。
+  // プロジェクトIDは公開識別子なので、クライアント側（lib/firebase-client.ts）
+  // と同じくコード内の既定値へフォールバックして確実に検証できるようにする。
   return (
     process.env.FIREBASE_PROJECT_ID ??
     process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ??
-    null
+    "mini-portfolio-2026"
   );
 }
 
@@ -51,7 +55,10 @@ export async function verifyFirebaseIdToken(
   idToken: string,
 ): Promise<VerifiedUser | null> {
   const pid = firebaseProjectId();
-  if (!pid || !idToken) return null;
+  if (!pid || !idToken) {
+    console.warn("[auth] firebase login rejected: missing project id or token");
+    return null;
+  }
   try {
     const { payload } = await jwtVerify(idToken, JWKS, {
       issuer: `https://securetoken.google.com/${pid}`,
@@ -59,9 +66,31 @@ export async function verifyFirebaseIdToken(
     });
     const email = typeof payload.email === "string" ? payload.email : undefined;
     const uid = typeof payload.sub === "string" ? payload.sub : undefined;
-    if (!uid || !email || !isAllowedEmail(email)) return null;
+    if (!uid || !email) {
+      console.warn("[auth] firebase login rejected: token missing uid/email");
+      return null;
+    }
+    if (!isAllowedEmail(email)) {
+      // メールアドレス自体はログに残さず、許可リストの件数だけ出す
+      const allowedCount = (process.env.ALLOWED_EMAILS ?? "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean).length;
+      console.warn(
+        `[auth] firebase login rejected: email not in ALLOWED_EMAILS (allowed=${allowedCount})`,
+      );
+      return null;
+    }
     return { uid, email };
-  } catch {
+  } catch (err) {
+    // トークンの中身は出さず、失敗の種類だけを残す（原因切り分け用）
+    const code =
+      err && typeof err === "object" && "code" in err
+        ? String((err as { code?: unknown }).code)
+        : err instanceof Error
+          ? err.name
+          : "unknown";
+    console.warn(`[auth] firebase login rejected: jwt verify failed (${code})`);
     return null;
   }
 }
