@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { TSE_INDUSTRIES } from "@/lib/industries";
+import { STOCK_MASTER } from "@/lib/stock-master";
 import type { Holding } from "@/lib/types";
 
 /**
@@ -29,6 +30,28 @@ export default function HoldingForm({
   const [memo, setMemo] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // 銘柄マスタから、コード一致で銘柄名・業界を自動入力する
+  function handleCodeChange(value: string) {
+    setCode(value);
+    const hit = STOCK_MASTER.find(
+      (s) => s.code.toLowerCase() === value.trim().toLowerCase(),
+    );
+    if (hit) {
+      setName(hit.name);
+      setIndustry(hit.industry);
+    }
+  }
+
+  // 銘柄マスタから、銘柄名一致でコード・業界を自動入力する
+  function handleNameChange(value: string) {
+    setName(value);
+    const hit = STOCK_MASTER.find((s) => s.name === value.trim());
+    if (hit) {
+      setCode(hit.code);
+      setIndustry(hit.industry);
+    }
+  }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -86,17 +109,22 @@ export default function HoldingForm({
           <input
             type="text"
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => handleNameChange(e.target.value)}
             placeholder="例: 積水ハウス"
+            list="stock-name-options"
           />
+          <datalist id="stock-name-options">
+            {STOCK_MASTER.map((s) => (
+              <option key={s.code} value={s.name} />
+            ))}
+          </datalist>
         </label>
         <label className="form-field">
           <span className="form-label">銘柄コード</span>
           <input
             type="text"
-            inputMode="numeric"
             value={code}
-            onChange={(e) => setCode(e.target.value)}
+            onChange={(e) => handleCodeChange(e.target.value)}
             placeholder="例: 1928"
           />
         </label>
