@@ -57,8 +57,19 @@ export async function addHoldingAction(
     });
     revalidatePath("/");
     return { ok: true, data: holding };
-  } catch {
-    return { ok: false, error: "保存に失敗しました。時間をおいて再度お試しください。" };
+  } catch (err) {
+    // 失敗の種類だけログに残す（原因切り分け用）
+    const code =
+      err && typeof err === "object" && "code" in err
+        ? String((err as { code?: unknown }).code)
+        : err instanceof Error
+          ? err.name
+          : "unknown";
+    console.warn(`[firestore] addHolding failed (${code})`);
+    return {
+      ok: false,
+      error: `保存に失敗しました（${code}）。時間をおいて再度お試しください。`,
+    };
   }
 }
 

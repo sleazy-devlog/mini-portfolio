@@ -29,10 +29,12 @@ function authSecret(): string | null {
 }
 
 function firebaseProjectId(): string | null {
+  // 空文字が埋め込まれていても既定値に倒す（|| を使う理由は
+  // lib/firebase-server.ts のコメント参照）。
   return (
-    process.env.FIREBASE_PROJECT_ID ??
-    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ??
-    null
+    process.env.FIREBASE_PROJECT_ID ||
+    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ||
+    "mini-portfolio-2026"
   );
 }
 

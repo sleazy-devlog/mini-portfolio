@@ -21,16 +21,18 @@
 import { Firestore } from "@google-cloud/firestore";
 
 export function firestoreProjectId(): string | null {
+  // NEXT_PUBLIC_* はビルド時に空文字が埋め込まれることがあるため、
+  // ?? ではなく || で空文字も既定値に倒す（lib/firebase-server.ts と同じ理由）。
   return (
-    process.env.FIRESTORE_PROJECT_ID ??
-    process.env.GOOGLE_CLOUD_PROJECT ??
-    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ??
-    null
+    process.env.FIRESTORE_PROJECT_ID ||
+    process.env.GOOGLE_CLOUD_PROJECT ||
+    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ||
+    "mini-portfolio-2026"
   );
 }
 
 export function firestoreDatabaseId(): string {
-  return process.env.FIRESTORE_DATABASE_ID ?? "(default)";
+  return process.env.FIRESTORE_DATABASE_ID || "(default)";
 }
 
 let client: Firestore | null = null;
